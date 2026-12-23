@@ -1,0 +1,38 @@
+:root {
+  --bg: #f6f4f3; --card: #fff; --txt: #1f1a19; --muted: #6f6663; --line: #ded7d4; --pri: #c62828; --pri-d: #9f1d1d; --pri-l: #fdecea;
+  --ok: #17713a; --okbg: #e2f3e7; --err: #a61b1b; --errbg: #fde8e6; --warn: #8a5200; --warnbg: #fff1d6;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--txt); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+header { background: var(--pri); color: #fff; padding: calc(14px + env(safe-area-inset-top)) 16px 14px; }
+header > div { max-width: var(--larg, 480px); margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+header h1 { font-size: 20px; margin: 0; line-height: 1.2; }
+header p { margin: 2px 0 0; font-size: 14px; }
+header a, header button { color: #fff; background: none; border: 1px solid #ffffff8c; border-radius: 8px; padding: 9px 12px; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; }
+main { max-width: var(--larg, 480px); margin: 0 auto; padding: 16px; }
+button, input, select, textarea { font-family: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 3px solid #1d5fbf; outline-offset: 2px; }
+fieldset { border: 0; padding: 0; margin: 0 0 20px; min-width: 0; }
+legend, .rot { display: block; font-size: 15px; font-weight: 700; padding: 0; margin: 0 0 8px; }
+input, select, textarea { width: 100%; font-size: 17px; padding: 12px; border: 1px solid #a99f9b; border-radius: 10px; background: #fff; }
+textarea { min-height: 110px; resize: vertical; display: block; }
+.dica { font-size: 14px; color: var(--muted); margin: 6px 0 0; }
+.ops { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
+.ops button { min-height: 50px; padding: 8px; font-size: 16px; font-weight: 600; background: #fff; border: 1px solid #a99f9b; border-radius: 10px; }
+.ops button[aria-pressed=true] { background: var(--pri-l); border-color: var(--pri); box-shadow: inset 0 0 0 1px var(--pri); color: var(--pri-d); }
+.campo { display: grid; grid-template-columns: 1fr 150px; align-items: center; gap: 10px; margin-top: 10px; font-weight: 600; }
+.campo input { text-align: right; font-variant-numeric: tabular-nums; }
+.pri { width: 100%; border: 0; border-radius: 12px; padding: 16px; font-size: 18px; font-weight: 700; background: var(--pri); color: #fff; }
+.pri:active { background: var(--pri-d); }
+.sec { background: #fff; border: 1px solid #a99f9b; border-radius: 10px; padding: 11px 14px; font-size: 15px; font-weight: 600; }
+.msg { border-radius: 10px; padding: 12px 14px; margin: 0 0 14px; background: var(--errbg); color: var(--err); }
+.msg.ok { background: var(--okbg); color: var(--ok); }
+dialog { border: 0; border-radius: 16px; padding: 20px; width: min(420px, calc(100vw - 32px)); color: var(--txt); }
+dialog::backdrop { background: #0008; }
+dialog h2 { margin: 0 0 8px; font-size: 20px; }
+.acoes { display: flex; gap: 10px; margin-top: 16px; }
+.acoes > * { flex: 1; }
+.acoes .pri { padding: 12px; font-size: 16px; border-radius: 10px; }
