@@ -1,6 +1,6 @@
 // Service worker: deixa o app instalável e abre a tela mesmo com internet fraca.
 // Os registros SEMPRE vão direto para a planilha (nunca ficam guardados só no celular).
-const VERSAO = 'caixa-v2';
+const VERSAO = 'caixa-v3';
 const ARQUIVOS = ['./', './index.html', './dia.html', './estilo.css', './config.js', './caixa.webmanifest', './dia.webmanifest', './caixa-192.png', './caixa-512.png', './caixa-apple.png'];
 
 self.addEventListener('install', e => {

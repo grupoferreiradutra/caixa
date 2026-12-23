@@ -17,8 +17,7 @@ window.esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.c
 window.reais = n => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 window.isoDia = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 window.brDia = s => s.split('-').reverse().join('/');
-window.guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-window.lembrar = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+try { localStorage.removeItem('caixa_senha'); } catch (e) {} // sobra da versão com senha
 
 // "107" -> 107 | "107,5" -> 107.5 | "1.200,50" -> 1200.5 | "7.50" -> 7.5 | inválido -> NaN
 window.lerValor = function (s) {

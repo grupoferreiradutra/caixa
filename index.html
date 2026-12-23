@@ -30,7 +30,7 @@
       <div><label class="rot" for="data">Data</label><input type="date" id="data"></div>
       <div><label class="rot" for="hora">Hora</label><input type="time" id="hora"></div>
     </fieldset>
-    <fieldset><legend>Atendente</legend><div class="ops" id="atendentes"><p class="dica">Carregando nomes…</p></div></fieldset>
+    <fieldset><label class="rot" for="atendente">Nome do atendente</label><input id="atendente" maxlength="40" autocomplete="off" autocapitalize="words" placeholder="Digite seu nome"></fieldset>
     <fieldset><legend>Turno</legend><div class="ops" id="turnos"></div></fieldset>
     <fieldset id="blocoCaixa" hidden><legend>Qual caixa?</legend><div class="ops" id="caixas"></div></fieldset>
     <fieldset>
@@ -59,8 +59,8 @@
 <script src="config.js"></script>
 <script>
 const TIPOS = { sobra: 'Sobra', falta: 'Falta', pix: 'Pix online', link: 'Link / entrega', outro: 'Outro' };
-const est = { atendente: '', turno: '', horaMexida: false, caixa: 1, tipos: new Set(), id: novoId() };
-let nomes = [], caixas = [{ n: 1, hora: '' }], idNovo = novoId(), pedido = 0;
+const est = { turno: '', horaMexida: false, caixa: 1, tipos: new Set(), id: novoId() };
+let caixas = [{ n: 1, hora: '' }], idNovo = novoId(), pedido = 0;
 
 function novoId() { return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); }
 function turnoDaHora() { const h = parseInt($('hora').value, 10); est.turno = h < 12 ? 'Manhã' : h < 18 ? 'Tarde' : 'Noite'; mostrarTurnos(); }
@@ -77,7 +77,6 @@ function botoes(onde, itens, marcado, clique) {
     $(onde).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', marcado(x.dataset.v)));
   });
 }
-function mostrarNomes() { botoes('atendentes', nomes.map(a => [a, a]), v => v === est.atendente, v => { est.atendente = v; }); }
 function mostrarCaixas() {
   $('blocoCaixa').hidden = caixas.length < 2;
   botoes('caixas', caixas.map(c => [String(c.n), c.hora ? `Caixa ${c.n} (${c.hora})` : `Caixa ${c.n}`]), v => Number(v) === est.caixa, v => { est.caixa = Number(v); });
@@ -106,17 +105,10 @@ async function carregar() {
   try {
     const d = await api('inicio', { data: $('data').value });
     if (n !== pedido) return; // chegou resposta de uma data antiga
-    if (!d.atendentes.includes(est.atendente)) est.atendente = '';
-    nomes = d.atendentes; mostrarNomes();
     caixas = d.caixas; est.caixa = caixas[caixas.length - 1].n;
     mostrarCaixas(); erro('');
   } catch (e) {
-    if (n !== pedido) return;
-    if (!$('atendentes').querySelector('[data-v]')) {
-      $('atendentes').innerHTML = '<button type="button">Carregar nomes de novo</button>';
-      $('atendentes').firstChild.onclick = carregar;
-    }
-    erro(e.message);
+    if (n === pedido) erro(e.message);
   }
 }
 
@@ -125,10 +117,10 @@ $('form').onsubmit = async ev => {
   ev.preventDefault();
   if ($('enviar').disabled) return;
   erro(''); avisoOk('');
-  const p = { id: est.id, data: $('data').value, hora: $('hora').value, atendente: est.atendente, turno: est.turno, caixa: est.caixa, obs: $('obs').value.trim(), outro: est.tipos.has('outro') };
+  const p = { id: est.id, data: $('data').value, hora: $('hora').value, atendente: $('atendente').value.trim(), turno: est.turno, caixa: est.caixa, obs: $('obs').value.trim(), outro: est.tipos.has('outro') };
   if (!p.data) return erro('Escolha a data.');
   if (!p.hora) return erro('Preencha a hora.');
-  if (!p.atendente) return erro('Escolha o atendente.');
+  if (!p.atendente) return erro('Escreva o nome do atendente.');
   if (!est.tipos.size) return erro('Marque o que aconteceu.');
   for (const k of est.tipos) {
     if (k === 'outro') continue;
@@ -148,24 +140,24 @@ $('form').onsubmit = async ev => {
 
 // Depois de enviar: tudo limpo, pronto para o próximo lançamento.
 function inicio() {
-  est.id = novoId(); est.tipos.clear(); est.atendente = '';
-  $('obs').value = ''; agora();
-  mostrarNomes(); mostrarTipos(); mostrarValores(); carregar();
+  est.id = novoId(); est.tipos.clear();
+  $('atendente').value = $('obs').value = ''; agora();
+  mostrarTipos(); mostrarValores(); carregar();
 }
 
 $('btNovo').onclick = () => {
   erro('');
-  if (!est.atendente) return erro('Escolha o atendente antes de abrir novo caixa.');
+  if (!$('atendente').value.trim()) return erro('Escreva o nome do atendente antes de abrir novo caixa.');
   if ($('data').value !== isoDia(new Date())) return erro('Só dá para abrir novo caixa no dia de hoje.');
   idNovo = novoId(); $('dlgErro').hidden = true;
-  $('dlgTxt').textContent = `${est.atendente} vai abrir o caixa ${caixas[caixas.length - 1].n + 1} agora. Os próximos lançamentos entram nele.`;
+  $('dlgTxt').textContent = `${$('atendente').value.trim()} vai abrir o caixa ${caixas[caixas.length - 1].n + 1} agora. Os próximos lançamentos entram nele.`;
   $('dlg').showModal();
 };
 $('dlgNao').onclick = () => $('dlg').close();
 $('dlgSim').onclick = async () => {
   $('dlgSim').disabled = true; $('dlgSim').textContent = 'Abrindo…';
   try {
-    const d = await api('novo_caixa', { id: idNovo, data: $('data').value, atendente: est.atendente, turno: est.turno });
+    const d = await api('novo_caixa', { id: idNovo, data: $('data').value, atendente: $('atendente').value.trim(), turno: est.turno });
     caixas = d.caixas; est.caixa = caixas[caixas.length - 1].n; mostrarCaixas(); $('dlg').close();
     $('blocoCaixa').scrollIntoView({ block: 'center' });
   } catch (e) { $('dlgErro').textContent = e.message; $('dlgErro').hidden = false; }
@@ -180,7 +172,7 @@ agora(); mostrarTipos(); carregar();
 // Mantém a hora certa enquanto ninguém mexe nela; se o app ficou aberto de um dia para o outro, volta para hoje.
 function relogio() {
   if (document.hidden || $('enviar').disabled) return;
-  const hoje = isoDia(new Date()), vazio = !$('obs').value && !est.tipos.size;
+  const hoje = isoDia(new Date()), vazio = !$('atendente').value && !$('obs').value && !est.tipos.size;
   if ($('data').max !== hoje && vazio) { agora(); carregar(); }
   else if (!est.horaMexida && vazio && $('hora').value !== horaCerta()) { $('hora').value = horaCerta(); }
 }

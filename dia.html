@@ -13,8 +13,6 @@
   <link rel="stylesheet" href="estilo.css">
   <style>
     :root { --larg: 860px; }
-    .login { max-width: 380px; margin: 8vh auto 0; }
-    .login .pri { margin-top: 14px; }
     .dia { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px auto; gap: 8px; margin-bottom: 12px; }
     .dia .sec { padding: 0 10px; }
     .periodo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
@@ -48,17 +46,11 @@
 <body>
 <header><div>
   <div><h1>Ver o dia</h1><p>Informações lançadas pelos atendentes</p></div>
-  <button id="sair" hidden>Sair</button>
+  <a href="index.html">Lançar</a>
 </div></header>
 <main>
-  <form class="login" id="login">
-    <label class="rot" for="senha">Senha</label>
-    <input type="password" id="senha" autocomplete="current-password">
-    <button class="pri" id="entrar">Entrar</button>
-    <p class="dica"><a href="index.html">Voltar para os lançamentos</a></p>
-  </form>
   <p class="msg" id="erro" role="alert" hidden></p>
-  <section id="painel" hidden>
+  <section>
     <div class="ops modo"><button id="mDia" aria-pressed="true">Dia</button><button id="mPer" aria-pressed="false">Buscar por período</button></div>
     <div class="dia" id="bDia">
       <button class="sec" id="ant" aria-label="Dia anterior">‹</button><input type="date" id="data" aria-label="Data">
@@ -90,30 +82,25 @@
 <script src="config.js"></script>
 <script>
 const NOMES = { sobra: 'Sobra', falta: 'Falta', pix: 'Pix online', link: 'Link / entrega' };
-let senha = lembrar('caixa_senha'), itens = [], porDia = true, alvo = null, pedido = 0;
+let itens = [], porDia = true, alvo = null, pedido = 0;
 
 function erro(t) { $('erro').textContent = t || ''; $('erro').hidden = !t; if (t) $('erro').scrollIntoView({ block: 'center' }); }
 function somaDia(s, n) { const d = new Date(s + 'T12:00'); d.setDate(d.getDate() + n); return isoDia(d); }
-function sair() { senha = ''; guardar('caixa_senha', ''); itens = []; pedido++; $('lista').innerHTML = ''; $('painel').hidden = $('sair').hidden = true; $('login').hidden = false; }
-
-async function carregar(quieto) {
+async function ver(quieto) {
   const de = porDia ? $('data').value : $('de').value, ate = porDia ? de : $('ate').value;
   if (!de || !ate) return;
   const n = ++pedido;
   if (!quieto) { itens = []; $('lista').innerHTML = '<p class="vazio">Carregando…</p>'; $('totais').hidden = $('resumo').hidden = true; }
   try {
-    const d = await api('fech_lista', { senha, de, ate });
+    const d = await api('fech_lista', { de, ate });
     if (n !== pedido) return;
     itens = d; erro(''); desenhar();
   } catch (e) {
     if (n !== pedido) return;
-    if (/senha/i.test(e.message)) sair();
-    else if (!quieto) $('lista').innerHTML = '';
+    if (!quieto) $('lista').innerHTML = '';
     erro(e.message);
-    throw e;
   }
 }
-const ver = q => carregar(q).catch(() => {});
 
 function filtrados() {
   const b = porDia ? '' : $('busca').value.trim().toLowerCase();
@@ -169,26 +156,16 @@ $('lista').onclick = async ev => {
   b.disabled = true; b.textContent = 'Salvando…';
   const sim = l.situacao !== 'Conferido';
   pedido++; // descarta atualização automática que estava a caminho
-  try { await api('fech_conferir', { senha, id: l.id, conferido: sim }); l.situacao = sim ? 'Conferido' : 'Pendente'; erro(''); desenhar(); }
+  try { await api('fech_conferir', { id: l.id, conferido: sim }); l.situacao = sim ? 'Conferido' : 'Pendente'; erro(''); desenhar(); }
   catch (e) { desenhar(); erro(e.message); }
 };
 $('dlgNao').onclick = () => $('dlg').close();
 $('dlgSim').onclick = async () => {
   $('dlgSim').disabled = true;
-  try { await api('fech_cancelar', { senha, id: alvo.id, motivo: $('motivo').value }); $('dlg').close(); ver(true); }
+  try { await api('fech_cancelar', { id: alvo.id, motivo: $('motivo').value }); $('dlg').close(); ver(true); }
   catch (e) { $('dlgErro').textContent = e.message; $('dlgErro').hidden = false; }
   $('dlgSim').disabled = false;
 };
-
-$('login').onsubmit = async ev => {
-  ev.preventDefault(); erro('');
-  senha = $('senha').value.trim(); if (!senha) return erro('Digite a senha.');
-  $('entrar').disabled = true; $('entrar').textContent = 'Entrando…';
-  try { await carregar(); guardar('caixa_senha', senha); $('senha').value = ''; abrir(); } catch (e) {}
-  $('entrar').disabled = false; $('entrar').textContent = 'Entrar';
-};
-function abrir() { $('login').hidden = true; $('painel').hidden = $('sair').hidden = false; }
-$('sair').onclick = () => { sair(); erro(''); };
 
 function modo(dia) {
   porDia = dia; $('mDia').setAttribute('aria-pressed', dia); $('mPer').setAttribute('aria-pressed', !dia);
@@ -215,8 +192,8 @@ $('csv').onclick = () => {
 
 const h = isoDia(new Date());
 $('data').value = $('ate').value = h; $('de').value = somaDia(h, -30);
-if (senha) { abrir(); ver(); }
-setInterval(() => { if (!document.hidden && !$('painel').hidden && !$('dlg').open && porDia) ver(true); }, 60000);
+ver();
+setInterval(() => { if (!document.hidden && !$('dlg').open && porDia) ver(true); }, 60000);
 </script>
 </body>
 </html>
