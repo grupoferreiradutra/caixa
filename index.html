@@ -14,22 +14,22 @@
   <style>
     .novo { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); }
     .novo .sec { width: 100%; }
-    .feito { text-align: center; padding-top: 24px; }
-    .feito svg { width: 72px; height: 72px; }
-    .feito h2 { margin: 10px 0 14px; font-size: 24px; }
-    .recibo { text-align: left; background: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; }
-    .recibo p { margin: 0 0 6px; overflow-wrap: anywhere; white-space: pre-line; }
-    .recibo p:last-child { margin: 0; }
+    .quando { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; }
+    .quando input { height: 50px; }
   </style>
 </head>
 <body>
 <header><div>
-  <div><h1>Caixa Dutra</h1><p>Ocorrências do caixa</p></div>
-  <a href="fechamento.html">Fechamento</a>
+  <div><h1>Caixa Dutra</h1><p>Informações do dia</p></div>
+  <a href="dia.html">Ver o dia</a>
 </div></header>
 <main>
+  <p class="msg ok" id="ok" role="status" hidden></p>
   <form id="form" novalidate>
-    <fieldset><label class="rot" for="data">Data</label><input type="date" id="data"></fieldset>
+    <fieldset class="quando">
+      <div><label class="rot" for="data">Data</label><input type="date" id="data"></div>
+      <div><label class="rot" for="hora">Hora</label><input type="time" id="hora"></div>
+    </fieldset>
     <fieldset><legend>Atendente</legend><div class="ops" id="atendentes"><p class="dica">Carregando nomes…</p></div></fieldset>
     <fieldset><legend>Turno</legend><div class="ops" id="turnos"></div></fieldset>
     <fieldset id="blocoCaixa" hidden><legend>Qual caixa?</legend><div class="ops" id="caixas"></div></fieldset>
@@ -45,16 +45,10 @@
       <p class="dica">Não escreva o nome do cliente.</p>
     </fieldset>
     <p class="msg" id="erro" role="alert" hidden></p>
-    <button class="pri" id="enviar">Finalizar</button>
+    <button class="pri" id="enviar">Enviar</button>
     <div class="novo"><button type="button" class="sec" id="btNovo">Abrir novo caixa</button>
       <p class="dica">Use quando o caixa for fechado e outro começar no mesmo dia.</p></div>
   </form>
-  <section class="feito" id="feito" hidden>
-    <svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="34" fill="#17713a"/><path d="M21 37l10 10 20-22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <h2 id="feitoTit" tabindex="-1">Lançamento enviado</h2>
-    <div class="recibo" id="recibo"></div>
-    <button class="pri" id="outro">Fazer outro lançamento</button>
-  </section>
 </main>
 <dialog id="dlg">
   <h2>Abrir novo caixa?</h2>
@@ -65,11 +59,15 @@
 <script src="config.js"></script>
 <script>
 const TIPOS = { sobra: 'Sobra', falta: 'Falta', pix: 'Pix online', link: 'Link / entrega', outro: 'Outro' };
-const est = { atendente: lembrar('caixa_atendente'), turno: turnoAgora(), caixa: 1, tipos: new Set(), id: novoId() };
-let caixas = [{ n: 1, hora: '' }], idNovo = novoId(), pedido = 0;
+const est = { atendente: '', turno: '', horaMexida: false, caixa: 1, tipos: new Set(), id: novoId() };
+let nomes = [], caixas = [{ n: 1, hora: '' }], idNovo = novoId(), pedido = 0;
 
 function novoId() { return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); }
-function turnoAgora() { const h = new Date().getHours(); return h < 12 ? 'Manhã' : h < 18 ? 'Tarde' : 'Noite'; }
+function turnoDaHora() { const h = parseInt($('hora').value, 10); est.turno = h < 12 ? 'Manhã' : h < 18 ? 'Tarde' : 'Noite'; mostrarTurnos(); }
+function horaCerta() { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function agora() { $('data').value = $('data').max = isoDia(new Date()); $('hora').value = horaCerta(); est.horaMexida = false; turnoDaHora(); }
+let tempoOk;
+function avisoOk(t) { $('ok').textContent = t; $('ok').hidden = !t; clearTimeout(tempoOk); if (t) tempoOk = setTimeout(() => avisoOk(''), 8000); }
 function erro(t) { $('erro').textContent = t || ''; $('erro').hidden = !t; if (t) $('erro').scrollIntoView({ block: 'center' }); }
 
 function botoes(onde, itens, marcado, clique) {
@@ -79,6 +77,7 @@ function botoes(onde, itens, marcado, clique) {
     $(onde).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', marcado(x.dataset.v)));
   });
 }
+function mostrarNomes() { botoes('atendentes', nomes.map(a => [a, a]), v => v === est.atendente, v => { est.atendente = v; }); }
 function mostrarCaixas() {
   $('blocoCaixa').hidden = caixas.length < 2;
   botoes('caixas', caixas.map(c => [String(c.n), c.hora ? `Caixa ${c.n} (${c.hora})` : `Caixa ${c.n}`]), v => Number(v) === est.caixa, v => { est.caixa = Number(v); });
@@ -108,7 +107,7 @@ async function carregar() {
     const d = await api('inicio', { data: $('data').value });
     if (n !== pedido) return; // chegou resposta de uma data antiga
     if (!d.atendentes.includes(est.atendente)) est.atendente = '';
-    botoes('atendentes', d.atendentes.map(a => [a, a]), v => v === est.atendente, v => { est.atendente = v; guardar('caixa_atendente', v); });
+    nomes = d.atendentes; mostrarNomes();
     caixas = d.caixas; est.caixa = caixas[caixas.length - 1].n;
     mostrarCaixas(); erro('');
   } catch (e) {
@@ -121,13 +120,14 @@ async function carregar() {
   }
 }
 
-$('form').oninput = () => erro('');
+$('form').oninput = () => { erro(''); avisoOk(''); };
 $('form').onsubmit = async ev => {
   ev.preventDefault();
   if ($('enviar').disabled) return;
-  erro('');
-  const p = { id: est.id, data: $('data').value, atendente: est.atendente, turno: est.turno, caixa: est.caixa, obs: $('obs').value.trim(), outro: est.tipos.has('outro') };
+  erro(''); avisoOk('');
+  const p = { id: est.id, data: $('data').value, hora: $('hora').value, atendente: est.atendente, turno: est.turno, caixa: est.caixa, obs: $('obs').value.trim(), outro: est.tipos.has('outro') };
   if (!p.data) return erro('Escolha a data.');
+  if (!p.hora) return erro('Preencha a hora.');
   if (!p.atendente) return erro('Escolha o atendente.');
   if (!est.tipos.size) return erro('Marque o que aconteceu.');
   for (const k of est.tipos) {
@@ -139,19 +139,19 @@ $('form').onsubmit = async ev => {
   $('enviar').disabled = true; $('enviar').textContent = 'Enviando…';
   try {
     await api('lancar', p);
-    $('recibo').innerHTML = `<p><b>${esc(p.atendente)}</b>, ${esc(p.turno.toLowerCase())} de ${brDia(p.data)}${caixas.length > 1 ? ', caixa ' + p.caixa : ''}</p>` +
-      Object.keys(TIPOS).filter(k => p[k] > 0).map(k => `<p>${TIPOS[k]}: <b>${reais(p[k])}</b></p>`).join('') + `<p>${esc(p.obs)}</p>`;
-    $('form').hidden = true; $('feito').hidden = false; scrollTo(0, 0); $('feitoTit').focus();
+    const vals = Object.keys(TIPOS).filter(k => k !== 'outro' && p[k] > 0).map(k => `${TIPOS[k]} ${reais(p[k])}`).join(', ');
+    inicio(); scrollTo(0, 0);
+    avisoOk(`Enviado: ${p.atendente}, ${brDia(p.data)} às ${p.hora}${vals ? '. ' + vals : ''}.`);
   } catch (e) { erro(e.message); }
-  $('enviar').disabled = false; $('enviar').textContent = 'Finalizar';
+  $('enviar').disabled = false; $('enviar').textContent = 'Enviar';
 };
 
-$('outro').onclick = () => {
-  est.id = novoId(); est.tipos.clear(); est.turno = turnoAgora();
-  $('obs').value = ''; $('data').value = $('data').max = isoDia(new Date());
-  mostrarTurnos(); mostrarTipos(); mostrarValores(); erro('');
-  $('feito').hidden = true; $('form').hidden = false; scrollTo(0, 0); carregar();
-};
+// Depois de enviar: tudo limpo, pronto para o próximo lançamento.
+function inicio() {
+  est.id = novoId(); est.tipos.clear(); est.atendente = '';
+  $('obs').value = ''; agora();
+  mostrarNomes(); mostrarTipos(); mostrarValores(); carregar();
+}
 
 $('btNovo').onclick = () => {
   erro('');
@@ -173,17 +173,19 @@ $('dlgSim').onclick = async () => {
 };
 
 function mostrarTurnos() { botoes('turnos', ['Manhã', 'Tarde', 'Noite'].map(t => [t, t]), v => v === est.turno, v => { est.turno = v; }); }
-$('data').value = $('data').max = isoDia(new Date());
+$('hora').onchange = () => { est.horaMexida = true; if ($('hora').value) turnoDaHora(); };
 $('data').onchange = () => { if ($('data').value) carregar(); };
-mostrarTurnos(); mostrarTipos(); carregar();
+agora(); mostrarTipos(); carregar();
 
-// App deixado aberto de um dia para o outro: volta para a data de hoje se nada foi preenchido.
-document.addEventListener('visibilitychange', () => {
-  const hoje = isoDia(new Date());
-  if (!document.hidden && $('data').max !== hoje && !$('form').hidden && !$('obs').value && !est.tipos.size) {
-    $('data').value = $('data').max = hoje; est.turno = turnoAgora(); mostrarTurnos(); carregar();
-  }
-});
+// Mantém a hora certa enquanto ninguém mexe nela; se o app ficou aberto de um dia para o outro, volta para hoje.
+function relogio() {
+  if (document.hidden || $('enviar').disabled) return;
+  const hoje = isoDia(new Date()), vazio = !$('obs').value && !est.tipos.size;
+  if ($('data').max !== hoje && vazio) { agora(); carregar(); }
+  else if (!est.horaMexida && vazio && $('hora').value !== horaCerta()) { $('hora').value = horaCerta(); }
+}
+setInterval(relogio, 15000);
+document.addEventListener('visibilitychange', relogio);
 </script>
 </body>
 </html>

@@ -29,6 +29,7 @@ textarea { min-height: 110px; resize: vertical; display: block; }
 .pri:active { background: var(--pri-d); }
 .sec { background: #fff; border: 1px solid #a99f9b; border-radius: 10px; padding: 11px 14px; font-size: 15px; font-weight: 600; }
 .msg { border-radius: 10px; padding: 12px 14px; margin: 0 0 14px; background: var(--errbg); color: var(--err); }
+.msg.aten { background: var(--warnbg); color: var(--warn); }
 .msg.ok { background: var(--okbg); color: var(--ok); }
 dialog { border: 0; border-radius: 16px; padding: 20px; width: min(420px, calc(100vw - 32px)); color: var(--txt); }
 dialog::backdrop { background: #0008; }

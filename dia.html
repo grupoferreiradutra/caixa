@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ver o dia</title>
+  <meta name="theme-color" content="#c62828">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="dia.webmanifest">
+  <link rel="icon" href="caixa-192.png">
+  <link rel="apple-touch-icon" href="caixa-apple.png">
+  <meta name="apple-mobile-web-app-title" content="Ver o dia">
+  <link rel="stylesheet" href="estilo.css">
+  <style>
+    :root { --larg: 860px; }
+    .login { max-width: 380px; margin: 8vh auto 0; }
+    .login .pri { margin-top: 14px; }
+    .dia { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px auto; gap: 8px; margin-bottom: 12px; }
+    .dia .sec { padding: 0 10px; }
+    .periodo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .periodo label, .filtros label { font-size: 14px; font-weight: 600; min-width: 0; }
+    .periodo .larga { grid-column: 1 / -1; }
+    .modo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .totais { background: #fff; border-radius: 12px; padding: 4px 16px; margin: 0 0 14px; }
+    .totais div { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .totais div:last-child { border: 0; }
+    .totais dt, .totais dd { margin: 0; }
+    .totais dd { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .check { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; min-height: 44px; }
+    .check input { width: 22px; height: 22px; }
+    h2.grupo { font-size: 17px; margin: 22px 0 8px; }
+    .item { background: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+    .item.Conferido { background: #f1f8f3; }
+    .item.Cancelado { background: #efebe9; color: var(--muted); }
+    .item.Cancelado .vals, .item.Cancelado .obs { text-decoration: line-through; }
+    .topo { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+    .sel { font-size: 14px; font-weight: 700; white-space: nowrap; color: var(--warn); }
+    .Conferido .sel { color: var(--ok); } .Cancelado .sel { color: var(--muted); }
+    .item p { margin: 4px 0 0; overflow-wrap: anywhere; }
+    .obs { white-space: pre-line; }
+    .vals { display: flex; flex-wrap: wrap; gap: 2px 18px; font-variant-numeric: tabular-nums; }
+    .peq { font-size: 14px; color: var(--muted); }
+    .vazio { text-align: center; color: var(--muted); padding: 30px 10px; }
+    @media (min-width: 700px) { .totais { display: flex; } .totais div { flex: 1; display: block; border: 0; } }
+  </style>
+</head>
+<body>
+<header><div>
+  <div><h1>Ver o dia</h1><p>Informações lançadas pelos atendentes</p></div>
+  <button id="sair" hidden>Sair</button>
+</div></header>
+<main>
+  <form class="login" id="login">
+    <label class="rot" for="senha">Senha</label>
+    <input type="password" id="senha" autocomplete="current-password">
+    <button class="pri" id="entrar">Entrar</button>
+    <p class="dica"><a href="index.html">Voltar para os lançamentos</a></p>
+  </form>
+  <p class="msg" id="erro" role="alert" hidden></p>
+  <section id="painel" hidden>
+    <div class="ops modo"><button id="mDia" aria-pressed="true">Dia</button><button id="mPer" aria-pressed="false">Buscar por período</button></div>
+    <div class="dia" id="bDia">
+      <button class="sec" id="ant" aria-label="Dia anterior">‹</button><input type="date" id="data" aria-label="Data">
+      <button class="sec" id="prox" aria-label="Próximo dia">›</button><button class="sec" id="hoje">Hoje</button>
+    </div>
+    <div class="periodo" id="bPer" hidden>
+      <label>De<input type="date" id="de"></label><label>Até<input type="date" id="ate"></label>
+      <label class="larga">Palavra na observação<input type="search" id="busca" placeholder="Ex.: débito"></label>
+      <button class="sec larga" id="csv">Baixar para o Excel</button>
+    </div>
+    <div class="filtros">
+      <label>Atendente<select id="fAte"></select></label>
+      <label>Turno<select id="fTur"><option value="">Todos</option><option>Manhã</option><option>Tarde</option><option>Noite</option></select></label>
+    </div>
+    <label class="check"><input type="checkbox" id="fPen">Mostrar só os pendentes</label>
+    <dl class="totais" id="totais"></dl>
+    <p class="msg" id="resumo" role="status"></p>
+    <div id="lista"></div>
+  </section>
+</main>
+<dialog id="dlg">
+  <h2>Cancelar lançamento?</h2>
+  <p id="dlgTxt"></p>
+  <label class="rot" for="motivo">Motivo</label><input id="motivo" maxlength="200">
+  <p class="dica">Ele sai dos totais, mas continua guardado na planilha.</p>
+  <p class="msg" id="dlgErro" role="alert" hidden></p>
+  <div class="acoes"><button class="sec" id="dlgNao">Voltar</button><button class="pri" id="dlgSim">Cancelar lançamento</button></div>
+</dialog>
+<script src="config.js"></script>
+<script>
+const NOMES = { sobra: 'Sobra', falta: 'Falta', pix: 'Pix online', link: 'Link / entrega' };
+let senha = lembrar('caixa_senha'), itens = [], porDia = true, alvo = null, pedido = 0;
+
+function erro(t) { $('erro').textContent = t || ''; $('erro').hidden = !t; if (t) $('erro').scrollIntoView({ block: 'center' }); }
+function somaDia(s, n) { const d = new Date(s + 'T12:00'); d.setDate(d.getDate() + n); return isoDia(d); }
+function sair() { senha = ''; guardar('caixa_senha', ''); itens = []; pedido++; $('lista').innerHTML = ''; $('painel').hidden = $('sair').hidden = true; $('login').hidden = false; }
+
+async function carregar(quieto) {
+  const de = porDia ? $('data').value : $('de').value, ate = porDia ? de : $('ate').value;
+  if (!de || !ate) return;
+  const n = ++pedido;
+  if (!quieto) { itens = []; $('lista').innerHTML = '<p class="vazio">Carregando…</p>'; $('totais').hidden = $('resumo').hidden = true; }
+  try {
+    const d = await api('fech_lista', { senha, de, ate });
+    if (n !== pedido) return;
+    itens = d; erro(''); desenhar();
+  } catch (e) {
+    if (n !== pedido) return;
+    if (/senha/i.test(e.message)) sair();
+    else if (!quieto) $('lista').innerHTML = '';
+    erro(e.message);
+    throw e;
+  }
+}
+const ver = q => carregar(q).catch(() => {});
+
+function filtrados() {
+  const b = porDia ? '' : $('busca').value.trim().toLowerCase();
+  return itens.filter(l => (!$('fAte').value || l.atendente === $('fAte').value) && (!$('fTur').value || l.turno === $('fTur').value) &&
+    (!b || l.obs.toLowerCase().includes(b)));
+}
+
+function desenhar() {
+  const sel = $('fAte').value, nomes = [...new Set(itens.map(l => l.atendente).concat(sel || []))].sort((a, b) => a.localeCompare(b));
+  $('fAte').innerHTML = '<option value="">Todos</option>' + nomes.map(n => `<option>${esc(n)}</option>`).join('');
+  $('fAte').value = sel;
+  const base = filtrados(), lanc = base.filter(l => l.tipo !== 'Novo caixa'), validos = lanc.filter(l => l.situacao !== 'Cancelado');
+  const pend = validos.filter(l => l.situacao === 'Pendente').length;
+  $('totais').innerHTML = Object.keys(NOMES).map(k => `<div><dt>${NOMES[k]}</dt><dd>${reais(validos.reduce((s, l) => s + Math.round(l[k] * 100), 0) / 100)}</dd></div>`).join('');
+  $('resumo').className = 'msg ' + (pend ? 'aten' : 'ok');
+  $('resumo').textContent = `${validos.length} ${validos.length === 1 ? 'lançamento' : 'lançamentos'}, ` + (pend ? `${pend} ainda sem conferir.` : 'tudo conferido.');
+  $('totais').hidden = $('resumo').hidden = !lanc.length;
+
+  const mostra = $('fPen').checked ? lanc.filter(l => l.situacao === 'Pendente') : base;
+  if (!mostra.length) {
+    $('lista').innerHTML = `<p class="vazio">${$('fPen').checked && lanc.length ? 'Nenhum pendente.' : 'Nenhum lançamento aqui.'}</p>`;
+    return;
+  }
+  const varios = new Set(itens.filter(l => l.caixa > 1).map(l => l.data));
+  let grupo = '', h = '';
+  mostra.forEach(l => {
+    const g = (porDia ? '' : brDia(l.data)) + (varios.has(l.data) ? (porDia ? '' : ', ') + 'Caixa ' + l.caixa : '');
+    if (g !== grupo) { h += `<h2 class="grupo">${g}</h2>`; grupo = g; }
+    h += item(l);
+  });
+  $('lista').innerHTML = h;
+}
+
+function item(l) {
+  const novo = l.tipo === 'Novo caixa', canc = l.situacao === 'Cancelado', conf = l.situacao === 'Conferido';
+  const env = l.enviado ? `Enviado ${l.enviado.slice(0, 10) === l.data ? 'às ' : 'em ' + brDia(l.enviado.slice(0, 10)) + ' às '}${l.enviado.slice(11)}` : '';
+  return `<article class="item ${novo && !canc ? '' : esc(l.situacao)}" data-id="${esc(l.id)}">
+    <div class="topo"><b>${esc(l.hora)} ${esc(l.atendente)}, ${esc(l.turno.toLowerCase())}</b>${novo && !canc ? '' : `<span class="sel">${esc(l.situacao)}</span>`}</div>
+    ${novo ? `<p>Abriu o caixa ${l.caixa}</p>` : `<p class="vals">${Object.keys(NOMES).filter(k => l[k]).map(k => `<span>${NOMES[k]} <b>${reais(l[k])}</b></span>`).join('') || 'Sem valor'}</p><p class="obs">${esc(l.obs)}</p>`}
+    <p class="peq">${env}</p>${canc ? `<p class="peq">Motivo: ${esc(l.motivo)}</p>` : `<div class="acoes">
+      <button class="sec" data-a="cancelar">Cancelar</button>${novo ? '' : `<button class="sec" data-a="conferir">${conf ? 'Desfazer' : 'Marcar conferido'}</button>`}</div>`}
+  </article>`;
+}
+
+$('lista').onclick = async ev => {
+  const b = ev.target.closest('button[data-a]'); if (!b) return;
+  const l = itens.find(x => x.id === b.closest('.item').dataset.id);
+  if (b.dataset.a === 'cancelar') {
+    alvo = l; $('motivo').value = ''; $('dlgErro').hidden = true;
+    $('dlgTxt').textContent = l.tipo === 'Novo caixa' ? `Abertura do caixa ${l.caixa}. Os lançamentos dele voltam para o caixa anterior.` : `${l.atendente}: ${l.obs}`;
+    return $('dlg').showModal();
+  }
+  b.disabled = true; b.textContent = 'Salvando…';
+  const sim = l.situacao !== 'Conferido';
+  pedido++; // descarta atualização automática que estava a caminho
+  try { await api('fech_conferir', { senha, id: l.id, conferido: sim }); l.situacao = sim ? 'Conferido' : 'Pendente'; erro(''); desenhar(); }
+  catch (e) { desenhar(); erro(e.message); }
+};
+$('dlgNao').onclick = () => $('dlg').close();
+$('dlgSim').onclick = async () => {
+  $('dlgSim').disabled = true;
+  try { await api('fech_cancelar', { senha, id: alvo.id, motivo: $('motivo').value }); $('dlg').close(); ver(true); }
+  catch (e) { $('dlgErro').textContent = e.message; $('dlgErro').hidden = false; }
+  $('dlgSim').disabled = false;
+};
+
+$('login').onsubmit = async ev => {
+  ev.preventDefault(); erro('');
+  senha = $('senha').value.trim(); if (!senha) return erro('Digite a senha.');
+  $('entrar').disabled = true; $('entrar').textContent = 'Entrando…';
+  try { await carregar(); guardar('caixa_senha', senha); $('senha').value = ''; abrir(); } catch (e) {}
+  $('entrar').disabled = false; $('entrar').textContent = 'Entrar';
+};
+function abrir() { $('login').hidden = true; $('painel').hidden = $('sair').hidden = false; }
+$('sair').onclick = () => { sair(); erro(''); };
+
+function modo(dia) {
+  porDia = dia; $('mDia').setAttribute('aria-pressed', dia); $('mPer').setAttribute('aria-pressed', !dia);
+  $('bDia').hidden = !dia; $('bPer').hidden = dia; ver();
+}
+$('mDia').onclick = () => modo(true); $('mPer').onclick = () => modo(false);
+const ir = s => { $('data').value = s; ver(); };
+$('ant').onclick = () => ir(somaDia($('data').value || isoDia(new Date()), -1));
+$('prox').onclick = () => ir(somaDia($('data').value || isoDia(new Date()), 1));
+$('hoje').onclick = () => ir(isoDia(new Date()));
+['data', 'de', 'ate'].forEach(i => $(i).onchange = () => ver());
+['fAte', 'fTur', 'fPen'].forEach(i => $(i).onchange = desenhar);
+$('busca').oninput = desenhar;
+
+$('csv').onclick = () => {
+  const c = s => { s = String(s == null ? '' : s); return '"' + (/^[=+\-@]/.test(s) ? "'" + s : s).replace(/"/g, '""') + '"'; };
+  const n = v => v ? v.toFixed(2).replace('.', ',') : '';
+  const t = [['Data', 'Hora', 'Caixa', 'Turno', 'Atendente', 'Sobra', 'Falta', 'Pix online', 'Link', 'Observação', 'Situação', 'Motivo'].join(';')]
+    .concat(filtrados().filter(l => l.tipo !== 'Novo caixa').map(l => [brDia(l.data), l.hora, l.caixa, l.turno, l.atendente, n(l.sobra), n(l.falta), n(l.pix), n(l.link), l.obs, l.situacao, l.motivo].map(c).join(';')));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + t.join('\r\n')], { type: 'text/csv' }));
+  a.download = `caixa-${$('de').value}-a-${$('ate').value}.csv`; a.click();
+};
+
+const h = isoDia(new Date());
+$('data').value = $('ate').value = h; $('de').value = somaDia(h, -30);
+if (senha) { abrir(); ver(); }
+setInterval(() => { if (!document.hidden && !$('painel').hidden && !$('dlg').open && porDia) ver(true); }, 60000);
+</script>
+</body>
+</html>
